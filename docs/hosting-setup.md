@@ -91,31 +91,29 @@ Unter Project Settings → Environment Variables, jeweils für "Production" (und
 | `ADMIN_EMAILS` | `gruenebergvanessa@gmail.com` |
 | `SEED_SECRET` | Ein selbst gewähltes langes Zufalls-Secret (schützt `/api/admin/seed`) |
 | `ANTHROPIC_API_KEY` | **Bewusst weiterhin nicht setzen** — siehe Abschnitt unten |
-| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | **Noch nicht gesetzt** — siehe Abschnitt "Passwort-vergessen" unten |
+| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Gesetzt, siehe Abschnitt "Passwort-vergessen" unten |
 
 Anders als bei Netlify gibt es bei Vercel keine "secret vs. normal"-Falle (siehe historischer
 Abschnitt unten) — alle Variablen sind dort einheitlich zur Laufzeit verfügbar.
 
-## Passwort-vergessen und E-Mail-Versand (noch nicht aktiv)
+## Passwort-vergessen und E-Mail-Versand (aktiv seit 28.11.)
 
 Der komplette Ablauf (`/forgot-password`, `/reset-password/[token]`, Tokens mit 1 Stunde
-Gültigkeit) ist implementiert und läuft bereits vollständig durch — nur der tatsächliche
-E-Mail-Versand fehlt noch, weil dafür ein eigenes Konto bei einem E-Mail-Anbieter nötig ist
-(`src/lib/mail.ts`). Ohne `RESEND_API_KEY`/`RESEND_FROM_EMAIL` wird der Reset-Link stattdessen
-nur in die Server-Logs geschrieben — in der Praxis heißt das: Ein Nutzer, der "Passwort
-vergessen" anklickt, bekommt aktuell keine E-Mail und kommt nicht an den Link.
+Gültigkeit) ist implementiert (`src/lib/mail.ts`) und seit dem 28.11. live verifiziert: Vanessa
+hat ein Resend-Konto eingerichtet, die Domain `mail.denkgang.de` verifiziert (DNS bei Strato:
+1× TXT für DKIM auf `resend._domainkey.mail`, 2× CNAME für SPF-Alignment auf `rsend.mail` und
+`send.mail` — Resend nutzt inzwischen CNAME-basierte Records statt der älteren MX+TXT-SPF-
+Variante) und `RESEND_API_KEY`/`RESEND_FROM_EMAIL` in Vercel gesetzt. Ein echter Reset-Link kam
+nachweislich per E-Mail an.
 
-Sobald ein E-Mail-Anbieter eingerichtet werden soll (z. B. [resend.com](https://resend.com),
-kostenloses Kontingent, keine Kreditkarte nötig für den Start):
-
-1. Bei Resend anmelden, eine Domain verifizieren (oder für erste Tests die von Resend
-   bereitgestellte Test-Absenderadresse nutzen).
-2. API-Key erstellen.
-3. In Vercel setzen: `RESEND_API_KEY` (der Key) und `RESEND_FROM_EMAIL` (die verifizierte
-   Absenderadresse, z. B. `Denkgang <noreply@denkgang...>`).
-
-Keine Code-Änderung nötig — die Funktion prüft beim Versand automatisch, ob beide Variablen
-gesetzt sind, und sendet dann wirklich statt nur zu loggen.
+Faellt der Versand mal wieder aus (z. B. nach einem Domain- oder Key-Wechsel): Ohne gültige
+`RESEND_API_KEY`/`RESEND_FROM_EMAIL` loggt die Funktion den Reset-Link nur noch nach
+`console.warn` statt ihn zu senden (`[mail] Kein E-Mail-Anbieter konfiguriert ...` in den
+Vercel-Logs) — das war die Ursache beim ersten Einrichtungsversuch, als beide Variablen zwar im
+Formular ausgefüllt, aber nicht tatsächlich gespeichert worden waren (Umgebungsvariablen-Liste
+zeigte sie schlicht nicht an). Nach dem Setzen/Ändern einer Umgebungsvariable löst Vercel zwar
+automatisch einen neuen Build aus, aber zur Sicherheit lohnt sich ein Blick in **Deployments**,
+ob wirklich ein neuer Build durchgelaufen ist, bevor man weitersucht.
 
 ### 4. Nach dem ersten Deploy
 
